@@ -47,7 +47,7 @@ No INTERNET permission, no analytics. MIT © zmlworks.
 （画面はテスト用にJVM上で描画したもの (Robolectric)。カメラ映像の部分は合成画像です。ほかの画面は [docs/screenshots](docs/screenshots) にあります。）
 
 ## 入手
-[Releases](https://github.com/zmlworks/qr-reader/releases) の `quiet-qr-0.11.0.apk` をインストールしてください（Android 8.0 以上）。
+[Releases](https://github.com/zmlworks/qr-reader/releases) の `quiet-qr-0.12.0.apk` をインストールしてください（Android 8.0 以上）。
 署名証明書 SHA-256: `2E:F7:FF:51:8A:B0:76:54:47:F4:D2:BD:9C:C4:8C:E6:02:1F:EC:08:FD:47:6F:1F:7D:AB:6F:BB:98:08:68:DE`
 
 ## 使い方
@@ -86,7 +86,7 @@ No INTERNET permission, no analytics. MIT © zmlworks.
     その日に項目がなければ、それより前でいちばん近い日へ移ります。
   - 履歴の件数に上限はありません（古いものが自動で消えることはありません）。
   - 右へスワイプで削除（UNDO で元に戻せます）、左へスワイプでクリップボードにコピー、タップで詳細。
-    行は判定の位置（幅の 55%）で止まり、そこまでは背景の色が薄く、止まったところで本来の色になります。勢いよく払うときは 30% 以上で反応します。保護した項目（と保護したコードを含むまとまり）の削除は、60 秒の猶予中でなければ認証が要ります。
+    行は判定の位置（幅の 30%）で止まります。そこまでは背景が薄い一定の色で、止まったところで本来の濃い色に切り替わります。保護した項目（と保護したコードを含むまとまり）の削除は、60 秒の猶予中でなければ認証が要ります。
   - 作成画面で保存した項目は、日時の横に「Created」と出ます。QR 以外で保存したものは、左の印に形式も出ます。
   - QR 以外のコード（隠しモードで読んだもの）は、左の印に「EAN-13」などの形式を表示します。
   - 保護した項目は、鍵の印、ぼかした仮の文字の行、日時を表示します。内容・名前・種類は出しません。
@@ -148,6 +148,8 @@ No INTERNET permission, no analytics. MIT © zmlworks.
       保護したコードも普通の文字で書き出されるので、ファイルの扱いに注意してください。読み込み（インポート）はありません。
 
 ## 変更履歴 / Changelog
+- **0.12.0**: 履歴のスワイプの判定位置を幅の 55% から 30% に変更。そこまでは背景を薄い一定の色にし、30% で本来の濃い色に切り替えるように。
+  / The history swipe now stops and commits at 30% of the row width (was 55%). Before that the background is a constant pale colour; at 30% it switches to the full colour.
 - **0.11.0**: 「Recreate this code」と「Show as QR code」を別画面ではなく、同じ詳細画面の上部に表示し、項目ごとにその状態を覚える。「Hide」で消す。再現画面と、そこからの「Save to history」はなくした（すでに履歴のその項目を見ているため）。
   / "Recreate this code" and "Show as QR code" now show the symbol at the top of the same detail page and remember that per item. Hide clears it. The separate Recreate screen, and its "Save to history" action, are removed (you are already on that history item).
 - **0.10.0**: 履歴の名前付き項目を青字＋やや太字に。スワイプは判定位置で止まり、そこまでは色を薄く。Create に QR / Code 128 / EAN-13 / JAN の形式切り替えを追加（誤り訂正の設定はなし）。再現画面からも履歴に追加できるように。

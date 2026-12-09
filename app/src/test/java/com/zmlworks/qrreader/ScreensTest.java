@@ -1772,33 +1772,33 @@ public class ScreensTest {
     }
 
     @Test public void swipeThresholdAndProtectedDeleteNeedsAuth() throws Exception {
-        assertEquals(0.55f, SwipeListView.SWIPE_FRACTION, 0f);
-        assertEquals(0.3f, SwipeListView.FLING_FRACTION, 0f);
-        int w = 1000, fling = 1000;
-        assertTrue("0.35 of the width was enough before 0.7.0", !SwipeListView.isSwipe(350, 0, w, fling));
-        assertTrue(!SwipeListView.isSwipe(540, 0, w, fling));
-        assertTrue("exactly at the stop counts", SwipeListView.isSwipe(550, 0, w, fling));
-        assertTrue(SwipeListView.isSwipe(560, 0, w, fling));
-        assertTrue("a fling needs 0.3 of the width now", !SwipeListView.isSwipe(250, 5000, w, fling));
-        assertTrue(SwipeListView.isSwipe(310, 5000, w, fling));
-        assertEquals(550f, SwipeListView.clampSwipe(900, w), 0f);
-        assertEquals(-550f, SwipeListView.clampSwipe(-900, w), 0f);
+        assertEquals(0.3f, SwipeListView.SWIPE_FRACTION, 0f);
+        int w = 1000;
+        assertTrue(!SwipeListView.isSwipe(290, w));
+        assertTrue("exactly at the stop counts", SwipeListView.isSwipe(300, w));
+        assertTrue(SwipeListView.isSwipe(310, w));
+        assertEquals(300f, SwipeListView.clampSwipe(900, w), 0f);
+        assertEquals(-300f, SwipeListView.clampSwipe(-900, w), 0f);
         assertEquals(200f, SwipeListView.clampSwipe(200, w), 0f);
-        assertEquals(0.4f, SwipeListView.swipeBgAlpha(220, w), 0.001f);
-        assertEquals(1f, SwipeListView.swipeBgAlpha(550, w), 0f);
-        assertEquals(1f, SwipeListView.swipeBgAlpha(900, w), 0f);
+        // pale and constant before the stop, full from the stop on
+        assertEquals(0.4f, SwipeListView.PALE_ALPHA, 0f);
+        assertEquals(SwipeListView.PALE_ALPHA, SwipeListView.swipeBgAlpha(20, w), 0f);
+        assertEquals(SwipeListView.PALE_ALPHA, SwipeListView.swipeBgAlpha(299, w), 0f);
+        assertEquals(SwipeListView.PALE_ALPHA, SwipeListView.swipeBgAlpha(-299, w), 0f);
+        assertEquals(1f, SwipeListView.swipeBgAlpha(300, w), 0f);
+        assertEquals(1f, SwipeListView.swipeBgAlpha(-900, w), 0f);
         MainActivity m = main(MainActivity.TAB_HISTORY);
         SwipeListView list = m.findViewById(R.id.list);
-        // half the width: neither delete nor copy any more
-        swipeBy(list, rowOf(list, url), (int) (W * 0.45f));
+        // a fifth of the width: neither delete nor copy
+        swipeBy(list, rowOf(list, url), (int) (W * 0.2f));
         assertNotNull(h.get(url));
         android.content.ClipboardManager cm = m.getSystemService(android.content.ClipboardManager.class);
         cm.setPrimaryClip(android.content.ClipData.newPlainText("x", "before"));
         layout(m);
-        swipeBy(list, rowOf(list, url), -(int) (W * 0.45f));
+        swipeBy(list, rowOf(list, url), -(int) (W * 0.2f));
         assertEquals("before", cm.getPrimaryClip().getItemAt(0).getText().toString());
         layout(m);
-        swipeBy(list, rowOf(list, url), -(int) (W * 0.6f));
+        swipeBy(list, rowOf(list, url), -(int) (W * 0.45f));
         assertEquals("https://github.com/zmlworks/qr-reader", cm.getPrimaryClip().getItemAt(0).getText().toString());
         // protected: swipe-right delete asks; refused -> still there, the row springs back
         h.setProtected(url, true);
@@ -2281,7 +2281,7 @@ public class ScreensTest {
         assertTrue(!App.get().holdForeground);
         org.json.JSONObject o = new org.json.JSONObject(bytes.toString("UTF-8"));
         assertEquals(10, o.getJSONArray("items").length());
-        assertEquals("0.11.0", o.getString("appVersion"));
+        assertEquals("0.12.0", o.getString("appVersion"));
         assertEquals("Exported 10 codes", org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
         // nothing protected: no prompt at all
         h.setProtected(wifi, false);
@@ -2330,7 +2330,10 @@ public class ScreensTest {
         ShadowLooper.idleMainLooper();
         assertTrue("below the stop", content.getTranslationX() > 0 && content.getTranslationX() < stop);
         assertEquals(View.VISIBLE, bg.getVisibility());
-        assertTrue("faded before the stop", bg.getAlpha() > 0f && bg.getAlpha() < 1f);
+        assertEquals("pale and constant before the stop", SwipeListView.PALE_ALPHA, bg.getAlpha(), 0.01f);
+        Bitmap pale = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        m.getWindow().getDecorView().draw(new Canvas(pale));
+        try (FileOutputStream os = new FileOutputStream(new File(OUT, "history-swipe-pale.png"))) { pale.compress(Bitmap.CompressFormat.PNG, 100, os); }
         for (int i = 1; i <= steps; i++)
             list.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + (steps + i) * 60L, android.view.MotionEvent.ACTION_MOVE, x0 + mid + (w - mid) * i / steps, y, 0));
         ShadowLooper.idleMainLooper();

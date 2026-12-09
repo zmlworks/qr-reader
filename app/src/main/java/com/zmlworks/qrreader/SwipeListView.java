@@ -7,7 +7,6 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.ListView;
@@ -17,13 +16,16 @@ import android.widget.ListView;
  * {@link Callback#onSwipeLeft} (copy). A row needs a child {@code R.id.row_content} that moves, and may have
  * {@code R.id.row_bg_right} / {@code R.id.row_bg_left} (shown behind it while swiping right / left).
  * <p>
- * A swipe counts when the row is let go at or past {@link #SWIPE_FRACTION} of the width, or flung after at least
- * {@link #FLING_FRACTION} of it. The row stops at that threshold; the action colour is faded until then, full at the stop. With {@link #setDragCallback} set, a press on a visible {@code R.id.row_handle}
+ * A swipe counts when the row is let go at or past {@link #SWIPE_FRACTION} of the width. The row stops there. Before
+ * that point the action background behind the row is a constant pale tint of its colour; at the stop it switches at once
+ * to the full colour. With {@link #setDragCallback} set, a press on a visible {@code R.id.row_handle}
  * (and only there) drags the row up or down instead (manual order of the Favorites tab).
  */
 public final class SwipeListView extends ListView {
-    /** 0.1.0-0.6.0: 0.35 of the width, or a fling after 2 × touch slop */
-    static final float SWIPE_FRACTION = 0.55f, FLING_FRACTION = 0.3f;
+    /** stop / commit distance as a fraction of the row width (0.55 in 0.7.0-0.11.0) */
+    static final float SWIPE_FRACTION = 0.3f;
+    /** opacity of the pale action colour shown before the stop */
+    static final float PALE_ALPHA = 0.4f;
 
     public interface Callback {
         void onSwipeRight(int position);
@@ -41,20 +43,18 @@ public final class SwipeListView extends ListView {
 
     private Callback callback;
     private DragCallback dragCallback;
-    private final int slop, minFling;
+    private final int slop;
     private float downX, downY;
     private int downPos = INVALID_POSITION;
     private View row, content;
     private boolean swiping;
     private int dragPos = INVALID_POSITION;
-    private VelocityTracker vt;
     private final Rect hit = new Rect();
 
     public SwipeListView(Context c, AttributeSet a) {
         super(c, a);
         ViewConfiguration vc = ViewConfiguration.get(c);
         slop = vc.getScaledTouchSlop();
-        minFling = vc.getScaledMinimumFlingVelocity() * 6;
     }
 
     public void setCallback(Callback c) { callback = c; }
@@ -81,9 +81,6 @@ public final class SwipeListView extends ListView {
                 downPos = pointToPosition((int) downX, (int) downY);
                 row = downPos == INVALID_POSITION ? null : getChildAt(downPos - getFirstVisiblePosition());
                 content = row == null ? null : row.findViewById(R.id.row_content);
-                if (vt != null) vt.recycle();
-                vt = VelocityTracker.obtain();
-                vt.addMovement(e);
                 if (onHandle(row, downX, downY)) {   // the handle: a drag, never a swipe or a scroll
                     dragPos = downPos;
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -92,7 +89,6 @@ public final class SwipeListView extends ListView {
                 }
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (vt != null) vt.addMovement(e);
                 if (content != null && startSwipe(e)) return true;
                 break;
             default: break;
@@ -144,7 +140,6 @@ public final class SwipeListView extends ListView {
     @SuppressLint("ClickableViewAccessibility")   // taps still reach ListView (item click); only sideways drags are taken
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (dragPos != INVALID_POSITION && dragCallback != null) return drag(e);
-        if (vt != null) vt.addMovement(e);
         if (!swiping && content != null && e.getActionMasked() == MotionEvent.ACTION_MOVE && startSwipe(e)) {
             MotionEvent c = MotionEvent.obtain(e);
             c.setAction(MotionEvent.ACTION_CANCEL);
@@ -160,12 +155,10 @@ public final class SwipeListView extends ListView {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 swiping = false;
-                float v = 0;
-                if (vt != null) { vt.computeCurrentVelocity(1000); v = vt.getXVelocity(); }
                 int w = getWidth();
                 boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
-                boolean right = up && isSwipe(dx, v, w, minFling);
-                boolean left = up && isSwipe(-dx, -v, w, minFling);
+                boolean right = up && isSwipe(dx, w);
+                boolean left = up && isSwipe(-dx, w);
                 final View r = row, ct = content;
                 final int pos = downPos;
                 if (right && (callback == null || callback.swipeRightSlidesOut(pos))) {
@@ -197,9 +190,9 @@ public final class SwipeListView extends ListView {
         show(row, tx, w);
     }
 
-    /** A row let go `dx` px towards a side (positive) at velocity `v` (px/s, positive = that side) on a list `w` px wide. */
-    static boolean isSwipe(float dx, float v, int w, int minFling) {
-        return dx >= w * SWIPE_FRACTION || (dx > w * FLING_FRACTION && v > minFling);
+    /** A row let go `dx` px towards a side (positive) on a list `w` px wide. */
+    static boolean isSwipe(float dx, int w) {
+        return dx >= w * SWIPE_FRACTION;
     }
 
     /** The row cannot be dragged past the commit threshold. */
@@ -210,11 +203,9 @@ public final class SwipeListView extends ListView {
         return dx;
     }
 
-    /** 0 at rest, 1 at or past the threshold. */
+    /** Pale before the stop, full at or past it. */
     static float swipeBgAlpha(float dx, int w) {
-        float max = w * SWIPE_FRACTION;
-        if (max <= 0) return 0f;
-        return Math.min(1f, Math.abs(dx) / max);
+        return Math.abs(dx) >= w * SWIPE_FRACTION ? 1f : PALE_ALPHA;
     }
 
     private static void show(View row, float dx, int w) {
